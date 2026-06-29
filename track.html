@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Issues - CampusCare</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .filter-section {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-section select,
+        .filter-section input {
+            padding: 8px 15px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            background: white;
+        }
+
+        .filter-section select:focus,
+        .filter-section input:focus {
+            outline: none;
+            border-color: #1a3a5c;
+        }
+
+        .filter-input {
+            flex: 1;
+            min-width: 150px;
+        }
+
+        .issues-stats {
+            margin-bottom: 15px;
+            padding: 10px 15px;
+            background: #f8f8f8;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        .votes-count {
+            margin-left: 20px;
+        }
+
+        .reported-by-me {
+            border-left: 4px solid #1a3a5c;
+            background: #f8faff;
+        }
+
+        .my-issues-badge {
+            background: #1a3a5c;
+            color: white;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            margin-left: 8px;
+            display: inline-block;
+        }
+
+        .issue-meta {
+            display: flex;
+            gap: 15px;
+            font-size: 0.85rem;
+            color: #666;
+            flex-wrap: wrap;
+            margin-top: 5px;
+        }
+
+        .issue-meta span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .photo-link {
+            color: #1a3a5c;
+            text-decoration: none;
+        }
+
+        .photo-link:hover {
+            text-decoration: underline;
+        }
+
+        .issue-actions-student {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #f0f0f0;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .delete-my-issue {
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            padding: 6px 16px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .delete-my-issue:hover {
+            background: #c82333;
+            transform: scale(1.02);
+        }
+
+        .reported-by-other {
+            font-size: 0.8rem;
+            color: #999;
+        }
+
+        .report-new-btn {
+            background: white;
+            color: #1a3a5c;
+            border: 1px solid #1a3a5c;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #1a1a1a;
+            color: white;
+            padding: 0.8rem 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 9999;
+            max-width: 400px;
+            animation: slideUp 0.3s ease;
+            font-size: 0.9rem;
+            display: none;
+        }
+
+        .toast.success {
+            background: #28a745;
+        }
+
+        .toast.error {
+            background: #dc3545;
+        }
+
+        .toast.info {
+            background: #1a3a5c;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(20px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .filter-section {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .filter-input {
+                width: 100%;
+            }
+
+            .issue-meta {
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .votes-count {
+                margin-left: 0;
+                display: block;
+                margin-top: 5px;
+            }
+
+            .toast {
+                left: 20px;
+                right: 20px;
+                bottom: 20px;
+                max-width: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>📋 All Campus Issues</h2>
+            <div class="nav-links">
+                <a href="{{ url_for('report_issue') }}" class="btn-primary report-new-btn">+ Report New</a>
+                <span class="admin-name">Welcome, {{ user.name }}</span>
+                <a href="{{ url_for('logout') }}">Logout</a>
+            </div>
+        </div>
+
+       
+
+        <div class="issues-stats">
+            <span>Total Issues: <strong id="totalCount">{{ issues|length }}</strong></span>
+            <span class="votes-count">👍 Total Votes: <strong id="totalVotes">0</strong></span>
+        </div>
+
+        {% if issues %}
+            <div class="issues-list" id="issuesList">
+                {% for issue in issues %}
+                <!-- FIXED: Compare using int() to ensure proper comparison -->
+                {% if issue.user_id|int == user.id|int %}
+                    {% set is_owner = True %}
+                {% else %}
+                    {% set is_owner = False %}
+                {% endif %}
+                
+                <div class="issue-card {% if is_owner %}reported-by-me{% endif %}" 
+                     id="issue-{{ issue.id }}"
+                     data-category="{{ issue.category }}" 
+                     data-status="{{ issue.status }}"
+                     data-search="{{ issue.category }} {{ issue.location }} {{ issue.description }}">
+                    
+                    <div class="issue-header">
+                        <div>
+                            <span class="category-badge">
+                                {% if issue.category == 'Electrical' %}
+                                {% elif issue.category == 'Plumbing' %}
+                                {% elif issue.category == 'Cleanliness' %}
+                                {% elif issue.category == 'Furniture' %}
+                                {% endif %}
+                                {{ issue.category }}
+                            </span>
+                            <span class="status-badge status-{{ issue.status|lower|replace(' ', '') }}">{{ issue.status }}</span>
+                            {% if is_owner %}
+                                <span class="my-issues-badge">✅ You reported this</span>
+                            {% endif %}
+                        </div>
+                        <span class="issue-id">#{{ issue.id }}</span>
+                    </div>
+                    
+                    <div class="issue-body">
+                        <p><strong> Location:</strong> {{ issue.location }}</p>
+                        <p><strong> Description:</strong> {{ issue.description }}</p>
+                        <div class="issue-meta">
+                            <span> Reported by: {{ issue.user_email }}</span>
+                            <span>📅 {{ issue.created_at[:16] if issue.created_at else 'N/A' }}</span>
+                            {% if issue.photo %}
+                                <span>📸 <a href="{{ url_for('static', filename='uploads/' + issue.photo) }}" target="_blank" class="photo-link">View Photo</a></span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="issue-actions-student">
+                        {% set voter_list = issue.voters.split(',') if issue.voters else [] %}
+                        {% set is_voted = (user.id|string) in voter_list %}
+                        
+                        <button type="button" class="vote-btn{% if is_voted %} voted{% endif %}" onclick="voteIssue('{{ issue.id }}')">
+                            👍 <span class="vote-count">{{ issue.votes }}</span>
+                        </button>
+                        
+                        <!-- DELETE BUTTON - Only shows for owner -->
+                        {% if is_owner %}
+                            <button type="button" class="delete-my-issue" onclick="deleteIssue('{{ issue.id }}')">
+                                 Delete My Issue
+                            </button>
+                        {% else %}
+                            <span class="reported-by-other"> Reported by another student</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <p>📭 No issues reported yet</p>
+                <p class="empty-subtext">Be the first to report an issue!</p>
+                <a href="{{ url_for('report_issue') }}" class="btn-primary">Report an Issue</a>
+            </div>
+        {% endif %}
+    </div>
+
+    <div id="toast" class="toast">
+        <span id="toastMessage"></span>
+    </div>
+
+    <script>
+        function filterIssues() {
+            var category = document.getElementById('categoryFilter').value;
+            var status = document.getElementById('statusFilter').value;
+            var search = document.getElementById('searchFilter').value.toLowerCase();
+
+            var cards = document.querySelectorAll('.issue-card');
+            var visibleCount = 0;
+
+            for (var i = 0; i < cards.length; i++) {
+                var card = cards[i];
+                var cardCategory = card.getAttribute('data-category');
+                var cardStatus = card.getAttribute('data-status');
+                var cardSearch = card.getAttribute('data-search').toLowerCase();
+
+                var show = true;
+
+                if (category !== 'all' && cardCategory !== category) show = false;
+                if (status !== 'all' && cardStatus !== status) show = false;
+                if (search && cardSearch.indexOf(search) === -1) show = false;
+
+                if (show) {
+                    card.style.display = 'block';
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                }
+            }
+
+            document.getElementById('totalCount').textContent = visibleCount;
+            updateTotalVotes();
+        }
+
+        function resetFilters() {
+            document.getElementById('categoryFilter').value = 'all';
+            document.getElementById('statusFilter').value = 'all';
+            document.getElementById('searchFilter').value = '';
+            filterIssues();
+        }
+
+        function updateTotalVotes() {
+            var cards = document.querySelectorAll('.issue-card');
+            var total = 0;
+            for (var i = 0; i < cards.length; i++) {
+                var card = cards[i];
+                if (card.style.display !== 'none') {
+                    var count = card.querySelector('.vote-count');
+                    if (count) {
+                        total += parseInt(count.textContent) || 0;
+                    }
+                }
+            }
+            document.getElementById('totalVotes').textContent = total;
+        }
+
+        function voteIssue(issueId) {
+            if (!issueId) {
+                showToast('Invalid issue ID', 'error');
+                return;
+            }
+
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', '/vote/' + issueId, true);
+            xhr.setRequestHeader('Content-Type', 'application/json');
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    var data = JSON.parse(xhr.responseText);
+                    var card = document.getElementById('issue-' + issueId);
+                    if (card) {
+                        var voteSpan = card.querySelector('.vote-count');
+                        var btn = card.querySelector('.vote-btn');
+
+                        if (voteSpan) {
+                            voteSpan.textContent = data.votes;
+                        }
+
+                        if (btn) {
+                            if (data.voted) {
+                                btn.classList.add('voted');
+                            } else {
+                                btn.classList.remove('voted');
+                            }
+                        }
+
+                        updateTotalVotes();
+                    }
+                } else {
+                    showToast('Failed to vote. Please try again.', 'error');
+                }
+            };
+
+            xhr.onerror = function() {
+                showToast('Failed to vote. Please try again.', 'error');
+            };
+
+            xhr.send(JSON.stringify({}));
+        }
+
+        function deleteIssue(issueId) {
+            if (!issueId) {
+                showToast('Invalid issue ID', 'error');
+                return;
+            }
+
+            if (!confirm(' Are you sure you want to delete this issue? This action cannot be undone.')) {
+                return;
+            }
+
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', '/delete_issue/' + issueId, true);
+            xhr.setRequestHeader('Content-Type', 'application/json');
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+
+            xhr.onload = function() {
+                if (xhr.status === 200) {
+                    try {
+                        var data = JSON.parse(xhr.responseText);
+                        if (data.success) {
+                            showToast('✅ Issue deleted successfully!', 'success');
+                            var card = document.getElementById('issue-' + issueId);
+                            if (card) {
+                                card.style.transition = 'all 0.3s';
+                                card.style.opacity = '0';
+                                card.style.transform = 'translateX(-20px)';
+                                setTimeout(function() {
+                                    card.remove();
+                                    var total = document.querySelectorAll('.issue-card').length;
+                                    document.getElementById('totalCount').textContent = total;
+                                    updateTotalVotes();
+                                    if (total === 0) {
+                                        location.reload();
+                                    }
+                                }, 300);
+                            }
+                        } else {
+                            showToast(data.error || 'Failed to delete issue', 'error');
+                        }
+                    } catch (e) {
+                        showToast('Error processing response', 'error');
+                    }
+                } else if (xhr.status === 403) {
+                    showToast('You are not authorized to delete this issue', 'error');
+                } else {
+                    showToast('Failed to delete issue. Status: ' + xhr.status, 'error');
+                }
+            };
+
+            xhr.onerror = function() {
+                showToast('Network error. Please try again.', 'error');
+            };
+
+            xhr.send(JSON.stringify({}));
+        }
+
+        function showToast(message, type) {
+            type = type || 'success';
+            var toast = document.getElementById('toast');
+            var toastMessage = document.getElementById('toastMessage');
+
+            toastMessage.textContent = message;
+            toast.className = 'toast ' + type;
+            toast.style.display = 'block';
+
+            clearTimeout(toast._timeout);
+            toast._timeout = setTimeout(function() {
+                toast.style.display = 'none';
+            }, 3000);
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            filterIssues();
+            updateTotalVotes();
+        });
+    </script>
+</body>
+</html>

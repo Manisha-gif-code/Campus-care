@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusCare - Home</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="hero">
+            <h1> CampusCare</h1>
+            <p class="subtitle">College Campus Maintenance Portal</p>
+            <div class="hero-buttons">
+                <a href="{{ url_for('login') }}" class="btn-primary">Login</a>
+                <a href="{{ url_for('register') }}" class="btn-secondary">Register</a>
+            </div>
+            <div class="features">
+                <div class="feature">
+                    <span class="icon">📝</span>
+                    <h3>Report Issues</h3>
+                    <p>Submit maintenance requests with camera photos</p>
+                </div>
+                <div class="feature">
+                    <span class="icon">👍</span>
+                    <h3>Vote & Track</h3>
+                    <p>Support issues and track resolution</p>
+                </div>
+                <div class="feature">
+                    <span class="icon">📊</span>
+                    <h3>Analytics</h3>
+                    <p>Admin dashboard with insights</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report Issue - CampusCare</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .camera-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 2px dashed #ddd;
+            border-radius: 16px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+        
+        .camera-section:hover {
+            border-color: #1a3a5c;
+            background: #fafafa;
+        }
+        
+        #video {
+            width: 100%;
+            max-width: 500px;
+            border-radius: 12px;
+            border: 2px solid #ddd;
+            background: #000;
+            margin: 10px auto;
+            display: block;
+        }
+        
+        .camera-controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .btn-capture {
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 40px;
+            padding: 10px 30px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+        
+        .btn-capture:hover {
+            background: #218838;
+            transform: scale(1.02);
+        }
+        
+        .btn-capture:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-camera-retry {
+            background: #1a3a5c;
+            color: white;
+            border: none;
+            border-radius: 40px;
+            padding: 10px 30px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+        
+        .btn-camera-retry:hover {
+            background: #0f2a44;
+        }
+        
+        .photo-preview {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 12px;
+            background: #f8f8f8;
+            display: none;
+        }
+        
+        .photo-preview.has-image {
+            display: block;
+        }
+        
+        .photo-preview img {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        
+        .photo-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        
+        .btn-remove-photo {
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 40px;
+            padding: 6px 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+        
+        .btn-remove-photo:hover {
+            background: #c82333;
+        }
+        
+        .camera-section-title {
+            font-weight: 500;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .btn-retake {
+            background: #1a3a5c;
+        }
+
+        .btn-retake:hover {
+            background: #0f2a44;
+        }
+        
+        .photo-help-text {
+            font-size: 0.85rem;
+            color: #888;
+            margin-top: 10px;
+        }
+        
+        .camera-status {
+            padding: 8px;
+            margin: 10px 0;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .camera-status.loading {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .camera-status.ready {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .camera-status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2> Report New Issue</h2>
+            <div class="nav-links">
+                <a href="{{ url_for('student_home') }}">← Back to Dashboard</a>
+                <a href="{{ url_for('logout') }}">Logout</a>
+            </div>
+        </div>
+        
+        <form method="POST" action="{{ url_for('report_issue') }}" enctype="multipart/form-data" class="report-form" id="reportForm">
+            <div class="form-group">
+                <label for="category">Category *</label>
+                <select id="category" name="category" class="form-control" required>
+                    <option value="">Select Category</option>
+                    <option value="Electrical"> Electrical</option>
+                    <option value="Plumbing"> Plumbing</option>
+                    <option value="Cleanliness"> Cleanliness</option>
+                    <option value="Furniture"> Furniture</option>
+                    <option value="Other"> Other</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="location">Location *</label>
+                <input type="text" id="location" name="location" class="form-control" required placeholder="e.g., Room 301, Library, Cafeteria">
+            </div>
+            
+            <div class="form-group">
+                <label for="description">Description *</label>
+                <textarea id="description" name="description" class="form-control" required rows="4" placeholder="Describe the issue in detail..."></textarea>
+            </div>
+            
+            <!-- ============================================ -->
+            <!-- CAMERA ONLY SECTION                          -->
+            <!-- ============================================ -->
+            <div class="camera-section">
+                <label class="camera-section-title"> Take Photo (Required)</label>
+                
+                <div id="cameraStatus" class="camera-status loading">
+                    ⏳ Initializing camera...
+                </div>
+                
+                <video id="video" autoplay></video>
+                
+                <div class="camera-controls">
+                    <button type="button" class="btn-capture" id="captureBtn" onclick="capturePhoto()" disabled>
+                        📸 Capture Photo
+                    </button>
+                    <button type="button" class="btn-camera-retry hidden" id="retryBtn" onclick="restartCamera()">
+                        🔄 Retry Camera
+                    </button>
+                </div>
+                
+                <p class="photo-help-text">📷 Allow camera access when prompted. Photo is required to report an issue.</p>
+                
+                <!-- Photo Preview -->
+                <div id="photoPreview" class="photo-preview">
+                    <img id="previewImage" src="" alt="Captured Photo">
+                    <div class="photo-actions">
+                        <button type="button" class="btn-remove-photo" onclick="removePhoto()"> Remove Photo</button>
+                        <button type="button" class="btn-capture btn-retake" onclick="recapturePhoto()">📸 Retake</button>
+                    </div>
+                </div>
+                
+                <!-- Hidden input for camera capture -->
+                <input type="hidden" id="cameraPhotoData" name="camera_photo">
+            </div>
+            
+            <button type="submit" class="btn-primary" id="submitBtn">
+                 Submit Issue
+            </button>
+        </form>
+    </div>
+    
+    <script>
+        // ============================================
+        // CAMERA HANDLING
+        // ============================================
+        
+        var stream = null;
+        var capturedPhotoData = null;
+        var cameraReady = false;
+        
+        var video = document.getElementById('video');
+        var cameraStatus = document.getElementById('cameraStatus');
+        var captureBtn = document.getElementById('captureBtn');
+        var retryBtn = document.getElementById('retryBtn');
+        var preview = document.getElementById('photoPreview');
+        var previewImage = document.getElementById('previewImage');
+        
+        function startCamera() {
+            cameraStatus.className = 'camera-status loading';
+            cameraStatus.textContent = '⏳ Initializing camera...';
+            captureBtn.disabled = true;
+            retryBtn.classList.add('hidden');
+            
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        facingMode: 'environment',
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    } 
+                })
+                .then(function(mediaStream) {
+                    stream = mediaStream;
+                    video.srcObject = mediaStream;
+                    cameraReady = true;
+                    captureBtn.disabled = false;
+                    cameraStatus.className = 'camera-status ready';
+                    cameraStatus.textContent = '✅ Camera ready! Click "Capture Photo" to take a picture.';
+                })
+                .catch(function(error) {
+                    console.error('Camera error:', error);
+                    cameraStatus.className = 'camera-status error';
+                    cameraStatus.textContent = '❌ Unable to access camera. Please allow camera permissions and try again.';
+                    retryBtn.classList.remove('hidden');
+                    captureBtn.disabled = true;
+                    showToast('Camera access denied. Please allow camera permissions.', 'error');
+                });
+            } else {
+                cameraStatus.className = 'camera-status error';
+                cameraStatus.textContent = '❌ Camera not supported on this device. Please use a different device.';
+                retryBtn.classList.remove('hidden');
+                captureBtn.disabled = true;
+            }
+        }
+        
+        function restartCamera() {
+            closeCamera();
+            setTimeout(startCamera, 500);
+        }
+        
+        function closeCamera() {
+            if (stream) {
+                stream.getTracks().forEach(function(track) {
+                    track.stop();
+                });
+                stream = null;
+            }
+            video.srcObject = null;
+            cameraReady = false;
+        }
+        
+        function capturePhoto() {
+            if (!cameraReady || !stream) {
+                showToast('Camera is not ready. Please wait.', 'error');
+                return;
+            }
+            
+            var canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth || 1280;
+            canvas.height = video.videoHeight || 720;
+            
+            var context = canvas.getContext('2d');
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Convert to data URL (JPEG format)
+            var photoData = canvas.toDataURL('image/jpeg', 0.9);
+            
+            // Show preview
+            previewImage.src = photoData;
+            preview.classList.add('has-image');
+            
+            // Store captured photo data
+            capturedPhotoData = photoData;
+            document.getElementById('cameraPhotoData').value = photoData;
+            
+            // Disable capture button temporarily
+            captureBtn.disabled = true;
+            
+            showToast('📸 Photo captured successfully!', 'success');
+        }
+        
+        function recapturePhoto() {
+            preview.classList.remove('has-image');
+            capturedPhotoData = null;
+            document.getElementById('cameraPhotoData').value = '';
+            captureBtn.disabled = false;
+            showToast('📸 Retake photo', 'info');
+        }
+        
+        function removePhoto() {
+            preview.classList.remove('has-image');
+            capturedPhotoData = null;
+            document.getElementById('cameraPhotoData').value = '';
+            captureBtn.disabled = false;
+        }
+        
+        // ============================================
+        // TOAST NOTIFICATION
+        // ============================================
+        
+        function showToast(message, type) {
+            type = type || 'success';
+            var toast = document.getElementById('toast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'toast';
+                toast.className = 'toast';
+                toast.style.display = 'none';
+                document.body.appendChild(toast);
+                
+                var toastMessage = document.createElement('span');
+                toastMessage.id = 'toastMessage';
+                toast.appendChild(toastMessage);
+            }
+            
+            var toastMessage = document.getElementById('toastMessage');
+            toastMessage.textContent = message;
+            toast.className = 'toast ' + type;
+            toast.style.display = 'block';
+            
+            setTimeout(function() {
+                toast.style.display = 'none';
+            }, 3000);
+        }
+        
+        // ============================================
+        // FORM SUBMISSION HANDLING - PHOTO IS COMPULSORY
+        // ============================================
+        
+        document.getElementById('reportForm').addEventListener('submit', function(e) {
+            // ✅ PHOTO COMPULSORY CHECK - ONLY THIS LINE ADDED
+            if (!capturedPhotoData) {
+                e.preventDefault();
+                showToast('Photo is required! Please take a photo of the issue.', 'error');
+                return;
+            }
+            
+            // Convert data URL to blob and add to form
+            fetch(capturedPhotoData)
+                .then(function(res) {
+                    return res.blob();
+                })
+                .then(function(blob) {
+                    var file = new File([blob], 'camera_photo.jpg', { type: 'image/jpeg' });
+                    var dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(file);
+                    
+                    // Create hidden file input and set files
+                    var fileInput = document.getElementById('photoFile');
+                    if (!fileInput) {
+                        fileInput = document.createElement('input');
+                        fileInput.type = 'file';
+                        fileInput.id = 'photoFile';
+                        fileInput.name = 'photo';
+                        fileInput.style.display = 'none';
+                        document.getElementById('reportForm').appendChild(fileInput);
+                    }
+                    fileInput.files = dataTransfer.files;
+                    
+                    // Submit the form
+                    document.getElementById('reportForm').submit();
+                })
+                .catch(function(error) {
+                    console.error('Error processing camera photo:', error);
+                    showToast('Error processing photo. Please try again.', 'error');
+                    e.preventDefault();
+                });
+            e.preventDefault();
+        });
+        
+        // ============================================
+        // CLEANUP ON PAGE UNLOAD
+        // ============================================
+        
+        window.addEventListener('beforeunload', function() {
+            closeCamera();
+        });
+        
+        // ============================================
+        // START CAMERA ON PAGE LOAD
+        // ============================================
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            startCamera();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Admin Dashboard - CampusCare</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>👑 Super Admin Dashboard</h2>
+            <div class="nav-links">
+                <span class="admin-name">Welcome, {{ user.name }}</span>
+                <a href="{{ url_for('logout') }}">Logout</a>
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- ANALYTICS OVERVIEW SECTION                    -->
+        <!-- ============================================ -->
+        <div class="analytics-section">
+            <h3>📊 Overall Analytics</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">📋</div>
+                    <div class="stat-info">
+                        <span class="stat-number">{{ total_issues }}</span>
+                        <span class="stat-label">Total Issues Reported</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-info">
+                        <span class="stat-number">{{ resolved_issues }}</span>
+                        <span class="stat-label">Total Issues Resolved</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📈</div>
+                    <div class="stat-info">
+                        {% if total_issues > 0 %}
+                            <span class="stat-number">{{ (resolved_issues / total_issues * 100)|round(1) }}%</span>
+                        {% else %}
+                            <span class="stat-number">0%</span>
+                        {% endif %}
+                        <span class="stat-label">Overall Resolution Rate</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">⏳</div>
+                    <div class="stat-info">
+                        <span class="stat-number">{{ total_issues - resolved_issues }}</span>
+                        <span class="stat-label">Pending Issues</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- ADMIN PERFORMANCE BY CATEGORY                 -->
+        <!-- ============================================ -->
+        <div class="admin-performance">
+            <h3>📊 Admin Performance by Category</h3>
+            <div class="performance-grid">
+                {% for category, data in stats.items() %}
+                <div class="performance-card">
+                    <div class="category-header">
+                        <span class="category-icon">
+                            {% if category == 'Electrical' %}⚡
+                            {% elif category == 'Plumbing' %}🔧
+                            {% elif category == 'Cleanliness' %}🧹
+                            {% elif category == 'Furniture' %}🪑
+                            {% else %}📌
+                            {% endif %}
+                        </span>
+                        <span class="category-name">{{ category }}</span>
+                    </div>
+                    <div class="category-stats">
+                        <div class="stat-item">
+                            <span class="stat-value">{{ data.total }}</span>
+                            <span class="stat-label">Reported</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-value">{{ data.resolved }}</span>
+                            <span class="stat-label">Resolved</span>
+                        </div>
+                        <div class="stat-item">
+                            {% if data.total > 0 %}
+                                <span class="stat-value">{{ (data.resolved / data.total * 100)|round(1) }}%</span>
+                            {% else %}
+                                <span class="stat-value">0%</span>
+                            {% endif %}
+                            <span class="stat-label">Resolution</span>
+                        </div>
+                    </div>
+                    <div class="progress-bar">
+                        {% if data.total > 0 %}
+                            {# Ensure percent sign is part of rendered string to avoid linter/template parsing issues #}
+                            <div class="progress-fill" data-width="{{ (data.resolved / data.total * 100)|round(1) }}"></div>
+                        {% else %}
+                            <div class="progress-fill" data-width="0"></div>
+                        {% endif %}
+                    </div>
+                    <div class="performance-details">
+                        <span class="detail-text">
+                            {% if data.total > 0 %}
+                                {{ data.resolved }} out of {{ data.total }} issues resolved
+                            {% else %}
+                                No issues reported yet
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- DETAILED ADMIN STATISTICS TABLE              -->
+        <!-- ============================================ -->
+        <div class="detailed-stats">
+            <h3>📋 Detailed Admin Statistics</h3>
+            <div class="table-responsive">
+                <table class="stats-table">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Admin Name</th>
+                            <th>Total Issues</th>
+                            <th>Resolved</th>
+                            <th>Pending</th>
+                            <th>In Progress</th>
+                            <th>Resolution Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for category, data in stats.items() %}
+                        <tr>
+                            <td>
+                                <span class="category-badge">
+                                    {% if category == 'Electrical' %}⚡
+                                    {% elif category == 'Plumbing' %}🔧
+                                    {% elif category == 'Cleanliness' %}🧹
+                                    {% elif category == 'Furniture' %}🪑
+                                    {% endif %}
+                                    {{ category }}
+                                </span>
+                            </td>
+                            <td>{{ category }} Admin</td>
+                            <td>{{ data.total }}</td>
+                            <td>{{ data.resolved }}</td>
+                            <td>{{ data.pending|default(0) }}</td>
+                            <td>{{ data.in_progress|default(0) }}</td>
+                            <td>
+                                {% if data.total > 0 %}
+                                    {% set rate = (data.resolved / data.total * 100) %}
+                                    {% if rate > 70 %}
+                                        <span class="rate-badge high">{{ rate|round(1) }}%</span>
+                                    {% elif rate > 40 %}
+                                        <span class="rate-badge medium">{{ rate|round(1) }}%</span>
+                                    {% else %}
+                                        <span class="rate-badge low">{{ rate|round(1) }}%</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="rate-badge low">0%</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- PENDING DELETION REQUESTS                    -->
+        <!-- ============================================ -->
+        <div class="deletion-requests">
+            <h3>🗑️ Pending Deletion Requests</h3>
+            {% if requests %}
+                <div class="requests-count">
+                    <span class="count-badge">{{ requests|length }} request(s) pending</span>
+                </div>
+                <div class="requests-list">
+                    {% for req in requests %}
+                    <div class="request-card" id="request-{{ req.id }}">
+                        <div class="request-header">
+                            <span class="request-id">Request #{{ req.id }}</span>
+                            <span class="request-status status-pending">⏳ Pending</span>
+                        </div>
+                        <div class="request-body">
+                            <div class="request-details">
+                                <div class="detail-row">
+                                    <span class="detail-label">Issue ID:</span>
+                                    <span class="detail-value">#{{ req.issue_id }}</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Category:</span>
+                                    <span class="detail-value">
+                                        {% if req.category == 'Electrical' %}⚡
+                                        {% elif req.category == 'Plumbing' %}🔧
+                                        {% elif req.category == 'Cleanliness' %}🧹
+                                        {% elif req.category == 'Furniture' %}🪑
+                                        {% endif %}
+                                        {{ req.category }}
+                                    </span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Location:</span>
+                                    <span class="detail-value">{{ req.location }}</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Description:</span>
+                                    <span class="detail-value">{{ req.description[:100] }}{% if req.description|length > 100 %}...{% endif %}</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Requested by:</span>
+                                    <span class="detail-value">{{ req.admin_name }}</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Reason:</span>
+                                    <span class="detail-value">{{ req.reason }}</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">Requested on:</span>
+                                    <span class="detail-value">{{ req.created_at[:16] if req.created_at else 'N/A' }}</span>
+                                </div>
+                            </div>
+                            <div class="request-actions">
+                                <form method="POST" action="{{ url_for('approve_deletion', request_id=req.id) }}" 
+                                      onsubmit="return confirm('⚠️ Are you sure you want to APPROVE this deletion? This will permanently remove the issue.');">
+                                    <button type="submit" class="btn-approve">
+                                        ✅ Approve Deletion
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ url_for('reject_deletion', request_id=req.id) }}"
+                                      onsubmit="return confirm('Are you sure you want to REJECT this deletion request?');">
+                                    <button type="submit" class="btn-reject">
+                                        ❌ Reject Request
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <p>🎉 No pending deletion requests</p>
+                    <p class="empty-subtext">All requests have been processed.</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- ============================================ -->
+        <!-- QUICK ACTIONS                                -->
+        <!-- ============================================ -->
+        <div class="quick-actions">
+            <h3>📌 Quick Actions</h3>
+            <div class="action-buttons">
+                <button onclick="window.location.reload()" class="action-btn">
+                    🔄 Refresh Dashboard
+                </button>
+                <button onclick="window.print()" class="action-btn">
+                    🖨️ Print Report
+                </button>
+                <button onclick="exportData()" class="action-btn">
+                    📊 Export Statistics
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">
+        <span id="toastMessage"></span>
+    </div>
+
+    <script>
+        // ============================================
+        // TOAST NOTIFICATION
+        // ============================================
+        function showToast(message, type) {
+            type = type || 'success';
+            var toast = document.getElementById('toast');
+            var toastMessage = document.getElementById('toastMessage');
+            toastMessage.textContent = message;
+            toast.className = 'toast ' + type;
+            toast.style.display = 'block';
+            
+            setTimeout(function() {
+                toast.style.display = 'none';
+            }, 3000);
+        }
+
+
+        // ============================================
+        // EXPORT STATISTICS
+        // ============================================
+        function exportData() {
+            var table = document.querySelector('.stats-table');
+            if (!table) {
+                showToast('No data to export', 'error');
+                return;
+            }
+            
+            var csv = 'Category,Total Issues,Resolved,Pending,In Progress,Resolution Rate\n';
+            
+            var rows = table.querySelectorAll('tbody tr');
+            rows.forEach(function(row) {
+                var cols = row.querySelectorAll('td');
+                var rowData = [];
+                cols.forEach(function(col) {
+                    var text = col.textContent.trim();
+                    text = text.replace(/[^\w\s.,%]/g, '').trim();
+                    rowData.push(text);
+                });
+                csv += rowData.join(',') + '\n';
+            });
+            
+            var blob = new Blob([csv], { type: 'text/csv' });
+            var url = window.URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            var date = new Date().toISOString().slice(0,10);
+            a.download = 'campuscare_stats_' + date + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+            
+            showToast('Statistics exported successfully!', 'success');
+        }
+
+        // ============================================
+        // AUTO-REFRESH REQUESTS EVERY 30 SECONDS
+        // ============================================
+        setInterval(function() {
+            fetch(window.location.href)
+                .then(function(response) {
+                    return response.text();
+                })
+                .then(function(html) {
+                    var parser = new DOMParser();
+                    var doc = parser.parseFromString(html, 'text/html');
+                    var newRequests = doc.querySelector('.requests-list');
+                    var currentRequests = document.querySelector('.requests-list');
+                    if (newRequests && currentRequests) {
+                        currentRequests.innerHTML = newRequests.innerHTML;
+                    }
+                })
+                .catch(function(error) {
+                    console.error('Auto-refresh error:', error);
+                });
+        }, 30000);
+
+        // ============================================
+        // KEYBOARD SHORTCUTS
+        // ============================================
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'r' && !e.ctrlKey && !e.metaKey) {
+                if (!e.target.matches('input, textarea, select')) {
+                    e.preventDefault();
+                    window.location.reload();
+                }
+            }
+            if (e.key === 'p' && !e.ctrlKey && !e.metaKey) {
+                if (!e.target.matches('input, textarea, select')) {
+                    e.preventDefault();
+                    window.print();
+                }
+            }
+            if (e.key === 'e' && !e.ctrlKey && !e.metaKey) {
+                if (!e.target.matches('input, textarea, select')) {
+                    e.preventDefault();
+                    exportData();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
